@@ -1,0 +1,66 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+
+const text = (f: FormData, k: string) => {
+  const v = String(f.get(k) ?? "").trim();
+  return v === "" ? null : v;
+};
+
+export async function addPeriod(formData: FormData) {
+  const { supabase } = await requireUser();
+  const title = text(formData, "title");
+  if (!title) return;
+  await supabase.from("periods").insert({
+    title,
+    starts_on: text(formData, "starts_on"),
+    ends_on: text(formData, "ends_on"),
+  });
+  revalidatePath("/students");
+}
+
+export async function deletePeriod(formData: FormData) {
+  const { supabase } = await requireUser();
+  await supabase.from("periods").delete().eq("id", String(formData.get("id")));
+  revalidatePath("/students");
+}
+
+export async function addStudent(formData: FormData) {
+  const { supabase } = await requireUser();
+  const full_name = text(formData, "full_name");
+  if (!full_name) return;
+  await supabase.from("students").insert({
+    full_name,
+    contact: text(formData, "contact"),
+    target: text(formData, "target"),
+    period_id: text(formData, "period_id"),
+    notes: text(formData, "notes"),
+  });
+  revalidatePath("/students");
+}
+
+export async function updateStudent(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = String(formData.get("id"));
+  await supabase
+    .from("students")
+    .update({
+      full_name: text(formData, "full_name") ?? "Без имени",
+      contact: text(formData, "contact"),
+      target: text(formData, "target"),
+      period_id: text(formData, "period_id"),
+      notes: text(formData, "notes"),
+    })
+    .eq("id", id);
+  revalidatePath("/students");
+  redirect("/students");
+}
+
+export async function deleteStudent(formData: FormData) {
+  const { supabase } = await requireUser();
+  await supabase.from("students").delete().eq("id", String(formData.get("id")));
+  revalidatePath("/students");
+  redirect("/students");
+}

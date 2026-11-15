@@ -14,11 +14,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { lessons, skills, type Course } from "@/lib/lessons";
+import Link from "next/link";
+import { skills, type Course, type Lesson } from "@/lib/lessons";
 
 const courses: ("Все курсы" | Course)[] = ["Все курсы", "IELTS", "General English"];
 
-export function LessonLibrary() {
+export function LessonLibrary({ lessons }: { lessons: Lesson[] }) {
   const [query, setQuery] = useState("");
   const [skill, setSkill] = useState<string>("all");
   const [course, setCourse] = useState<(typeof courses)[number]>("Все курсы");
@@ -31,9 +32,9 @@ export function LessonLibrary() {
         (course === "Все курсы" || l.course === course) &&
         (!q ||
           l.title.toLowerCase().includes(q) ||
-          l.description.toLowerCase().includes(q))
+          (l.description ?? "").toLowerCase().includes(q))
     );
-  }, [query, skill, course]);
+  }, [lessons, query, skill, course]);
 
   return (
     <section className="flex flex-col gap-6">
@@ -99,14 +100,14 @@ export function LessonLibrary() {
                 <span className="inline-flex items-center gap-1">
                   <Clock className="size-4" /> {l.minutes} мин
                 </span>
-                {l.hasHomework && (
+                {l.has_homework && (
                   <span className="inline-flex items-center gap-1">
                     <Home className="size-4" /> Есть домашка
                   </span>
                 )}
               </CardContent>
               <CardFooter className="gap-2">
-                <Button className="flex-1">
+                <Button className="flex-1" render={<Link href="/students" />} nativeButton={false}>
                   <Send /> Назначить ученикам
                 </Button>
                 <Button variant="outline" aria-label="Предпросмотр">

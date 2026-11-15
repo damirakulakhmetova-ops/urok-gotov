@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
 import "./globals.css";
+import { SiteHeader } from "@/components/site-header";
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -16,7 +17,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ru" className={`${manrope.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <SiteHeader />
+        {children}
+        <footer className="border-t py-6 text-center text-sm text-muted-foreground">
+          Урок готов · учебный проект курса FullStack AI Development
+        </footer>
+      </body>
     </html>
   );
 }
