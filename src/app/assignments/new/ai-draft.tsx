@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { QuestionInput } from "@/lib/assignment-input";
 import { generateQuestionDraft } from "./ai-actions";
+import { DictateButton } from "./dictate-button";
 
 const MAX_DESCRIPTION = 2000;
 const MAX_IMAGE_DATA_URL = 900_000; // как на сервере: лимит серверного действия 1 МБ
@@ -86,7 +87,7 @@ export function AiDraft({ onDraft }: { onDraft: (questions: QuestionInput[]) => 
           <Sparkles className="size-5 text-primary" /> Черновик вопросов от ИИ
         </CardTitle>
         <CardDescription>
-          Опишите задание своими словами и, если удобно, приложите скриншот страницы учебника — ИИ предложит 3–10 вопросов. Их можно поправить или собрать вопросы вручную ниже.
+          Опишите задание своими словами (можно голосом) и, если удобно, приложите скриншот страницы учебника — ИИ предложит 3–10 вопросов. Их можно поправить или собрать вопросы вручную ниже.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -133,11 +134,26 @@ export function AiDraft({ onDraft }: { onDraft: (questions: QuestionInput[]) => 
               <X /> Убрать
             </Button>
           </div>
-        ) : (
-          <Button type="button" variant="ghost" className="w-fit" disabled={pending} onClick={() => fileRef.current?.click()}>
-            <ImagePlus /> Приложить скриншот учебника
-          </Button>
-        )}
+        ) : null}
+        <div className="flex flex-wrap gap-1">
+          {/* Кнопки нет, если браузер не умеет распознавать речь (Firefox) */}
+          <DictateButton
+            disabled={pending}
+            onText={(phrase) => {
+              setError(null);
+              setDescription((d) => {
+                const next = d.trim() ? `${d.trimEnd()} ${phrase}` : phrase;
+                return next.slice(0, MAX_DESCRIPTION);
+              });
+            }}
+            onError={setError}
+          />
+          {!image && (
+            <Button type="button" variant="ghost" className="w-fit" disabled={pending} onClick={() => fileRef.current?.click()}>
+              <ImagePlus /> Приложить скриншот учебника
+            </Button>
+          )}
+        </div>
         {error && (
           <p id="ai-error" role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
             <CircleAlert className="mt-0.5 size-4 shrink-0" /> {error}
