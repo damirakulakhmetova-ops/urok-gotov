@@ -8,12 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/native-select";
+import { QuestionsEditor, questionError, type DraftQuestion } from "./questions-editor";
 
 export type FormLesson = { id: string; title: string; course: string; level: string };
 export type FormPeriod = { id: string; title: string };
 export type FormStudent = { id: string; full_name: string; period_id: string | null; phone: string | null };
 
-type Errors = Partial<Record<"title" | "material_url" | "due_on" | "students", string>>;
+type Errors = Partial<Record<"title" | "material_url" | "due_on" | "students" | "questions", string>>;
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -43,7 +44,9 @@ export function AssignmentForm({
   const [dueOn, setDueOn] = useState(defaultDueOn);
   const [periodId, setPeriodId] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [questions, setQuestions] = useState<DraftQuestion[]>([]);
   const [errors, setErrors] = useState<Errors>({});
+  const [submitted, setSubmitted] = useState(false);
   const [checkedOk, setCheckedOk] = useState(false);
 
   // Выбран поток — показываем его учеников; «вручную» — всех своих учеников
@@ -78,6 +81,8 @@ export function AssignmentForm({
     if (!dueOn) e.due_on = "Укажите срок";
     else if (dueOn < today) e.due_on = "Срок не может быть в прошлом";
     if (selected.size === 0) e.students = "Выберите поток или хотя бы одного ученика";
+    if (questions.length === 0) e.questions = "Добавьте хотя бы один вопрос";
+    else if (questions.some((q) => questionError(q))) e.questions = "Исправьте вопросы, отмеченные красным";
     return e;
   }
 
@@ -85,6 +90,7 @@ export function AssignmentForm({
     ev.preventDefault();
     const e = validate();
     setErrors(e);
+    setSubmitted(true);
     // Сохранение и переход к сообщению для WhatsApp — шаг 6 плана
     setCheckedOk(Object.keys(e).length === 0);
   }
@@ -155,7 +161,16 @@ export function AssignmentForm({
         </CardContent>
       </Card>
 
-      {/* Вопросы — шаг 5 плана */}
+      <QuestionsEditor
+        questions={questions}
+        onChange={(next) => {
+          setQuestions(next);
+          setErrors((x) => ({ ...x, questions: undefined }));
+        }}
+        // Ошибки у вопросов показываем после первой попытки «Выдать», а не пока человек печатает
+        showErrors={submitted}
+        listError={errors.questions}
+      />
 
       <Card>
         <CardHeader>
