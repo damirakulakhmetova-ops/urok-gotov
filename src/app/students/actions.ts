@@ -32,7 +32,7 @@ export async function addStudent(formData: FormData) {
   const full_name = text(formData, "full_name");
   if (!full_name) return;
   const joined_on = text(formData, "joined_on");
-  await supabase.from("students").insert({
+  const { error } = await supabase.from("students").insert({
     full_name,
     phone: text(formData, "phone"),
     // Пусто — база поставит сегодняшнюю дату
@@ -42,6 +42,8 @@ export async function addStudent(formData: FormData) {
     period_id: text(formData, "period_id"),
     notes: text(formData, "notes"),
   });
+  // Один номер — один ученик: база не даст сохранить второй (миграция 20261201000000_once_rules)
+  if (error?.code === "23505") redirect("/students?error=phone");
   revalidatePath("/students");
 }
 
@@ -49,7 +51,7 @@ export async function updateStudent(formData: FormData) {
   const { supabase } = await requireUser();
   const id = String(formData.get("id"));
   const joined_on = text(formData, "joined_on");
-  await supabase
+  const { error } = await supabase
     .from("students")
     .update({
       full_name: text(formData, "full_name") ?? "Без имени",
@@ -62,6 +64,7 @@ export async function updateStudent(formData: FormData) {
       notes: text(formData, "notes"),
     })
     .eq("id", id);
+  if (error?.code === "23505") redirect(`/students/${id}?error=phone`);
   revalidatePath("/students");
   redirect("/students");
 }

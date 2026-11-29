@@ -22,7 +22,7 @@ type Student = {
 };
 
 export default async function StudentsPage({ searchParams }: PageProps<"/students">) {
-  const { period } = await searchParams;
+  const { period, error: formError } = await searchParams;
   const { supabase } = await requireUser();
 
   const { data: periods } = await supabase
@@ -45,6 +45,11 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8">
       <div>
+        {formError === "phone" && (
+          <p className="rounded-[var(--radius)] border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            Этот номер уже записан у другого ученика. Один номер — один ученик: иначе по ссылке задание сдаст не тот человек.
+          </p>
+        )}
         <h1 className="text-3xl font-bold tracking-tight">Мои ученики</h1>
         <p className="text-muted-foreground">Ученики, сгруппированные по потокам.</p>
       </div>

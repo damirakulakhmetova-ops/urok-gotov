@@ -21,8 +21,9 @@ type HistoryRow = {
 const shortDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
 
-export default async function EditStudentPage({ params }: PageProps<"/students/[id]">) {
+export default async function EditStudentPage({ params, searchParams }: PageProps<"/students/[id]">) {
   const { id } = await params;
+  const { error } = await searchParams;
   const { supabase } = await requireUser();
   const { data: s, error: sErr } = await supabase.from("students").select("*").eq("id", id).maybeSingle();
   failOnDbError(sErr, "ученика");
@@ -49,6 +50,11 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
       <Link href="/students" className="text-sm text-primary">← Ко всем ученикам</Link>
 
       <div>
+        {error === "phone" && (
+          <p className="rounded-[var(--radius)] border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            Этот номер уже записан у другого ученика. Один номер — один ученик: иначе по ссылке задание сдаст не тот человек.
+          </p>
+        )}
         <h1 className="text-3xl font-bold tracking-tight">{s.full_name}</h1>
         <p className="text-muted-foreground">в потоке с {shortDate(s.joined_on)}</p>
       </div>
