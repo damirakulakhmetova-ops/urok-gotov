@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Inbox, MessageCircle } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { failOnDbError } from "@/lib/db-errors";
 import { todayAlmaty } from "@/lib/assignment-input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,13 +31,14 @@ export default async function AssignmentResultsPage({ params }: PageProps<"/assi
   const { supabase } = await requireUser();
 
   // RLS: чужое задание вернётся пустым — «не найдено»
-  const { data: a } = await supabase
+  const { data: a, error } = await supabase
     .from("assignments")
     .select(
       "id, title, due_on, assignment_students(student_id, students(id, full_name, phone), submissions(status, auto_score, max_auto, submitted_at))"
     )
     .eq("id", id)
     .maybeSingle<Assignment>();
+  failOnDbError(error, "задание");
   if (!a) notFound();
 
   const rows = [...a.assignment_students].sort(

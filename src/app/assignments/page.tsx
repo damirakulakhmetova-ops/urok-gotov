@@ -30,19 +30,8 @@ export default async function AssignmentsPage() {
     .order("created_at", { ascending: false })
     .returns<Row[]>();
 
-  // Ошибку не выдаём за «заданий нет» (полное состояние ошибки с «Повторить» — шаг 16 плана)
-  if (error) {
-    return (
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-8">
-        <h1 className="text-3xl font-bold tracking-tight">Задания</h1>
-        <Card>
-          <CardContent className="py-10 text-center text-muted-foreground">
-            Не удалось загрузить задания. Обновите страницу.
-          </CardContent>
-        </Card>
-      </main>
-    );
-  }
+  // Ошибку не выдаём за «заданий нет»: пусть её покажет error.tsx с кнопкой «Повторить»
+  if (error) throw new Error(`Не удалось загрузить задания: ${error.message}`);
 
   const today = todayAlmaty();
 

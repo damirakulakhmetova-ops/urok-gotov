@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { failOnDbError } from "@/lib/db-errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,9 +24,10 @@ const shortDate = (iso: string) =>
 export default async function EditStudentPage({ params }: PageProps<"/students/[id]">) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const { data: s } = await supabase.from("students").select("*").eq("id", id).maybeSingle();
+  const { data: s, error: sErr } = await supabase.from("students").select("*").eq("id", id).maybeSingle();
+  failOnDbError(sErr, "ученика");
   if (!s) notFound();
-  const [{ data: periods }, { data: history }] = await Promise.all([
+  const [{ data: periods }, { data: history, error: hErr }] = await Promise.all([
     supabase.from("periods").select("id, title").order("created_at", { ascending: false }),
     // Все задания, выданные этому ученику, со сдачей (RLS: только свои задания)
     supabase
@@ -34,6 +36,8 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
       .eq("student_id", id)
       .returns<HistoryRow[]>(),
   ]);
+
+  failOnDbError(hErr, "задания ученика");
 
   const rows = (history ?? [])
     .filter((r) => r.assignments)

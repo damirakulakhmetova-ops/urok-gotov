@@ -36,7 +36,9 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
     .select("id, full_name, phone, joined_on, contact, target, notes, period_id")
     .order("created_at", { ascending: false });
   if (typeof period === "string" && period) q = q.eq("period_id", period);
-  const { data: students } = await q.returns<Student[]>();
+  const { data: students, error } = await q.returns<Student[]>();
+  // Сбой — не «учеников пока нет»: покажет error.tsx с «Повторить»
+  if (error) throw new Error(`Не удалось загрузить учеников: ${error.message}`);
 
   const periodTitle = (id: string | null) => periods?.find((p) => p.id === id)?.title;
 

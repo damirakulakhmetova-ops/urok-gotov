@@ -17,7 +17,9 @@ export default async function StudentAssignmentPage({ params }: PageProps<"/t/[c
   // Есть ли такое задание — спрашиваем функцию базы без номера: она ответит «not_found» или «phone».
   // Название и вопросы она без верного номера не отдаст.
   const supabase = await createClient();
-  const { data } = await supabase.rpc("student_open_assignment", { p_code: code.slice(0, 64), p_phone: "" });
+  const { data, error } = await supabase.rpc("student_open_assignment", { p_code: code.slice(0, 64), p_phone: "" });
+  // Сбой связи с базой — не «задание не найдено», а ошибка с «Повторить» (error.tsx)
+  if (error) throw new Error(`Не удалось открыть задание: ${error.message}`);
   const exists = data?.error !== "not_found";
 
   return (

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CircleCheck, CircleX } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { failOnDbError } from "@/lib/db-errors";
 import type { StudentAnswer } from "@/lib/student-assignment";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,7 +27,7 @@ export default async function ReviewPage({ params }: PageProps<"/assignments/[id
   const { supabase } = await requireUser();
 
   // Всё под RLS преподавателя: чужое задание или ученик без сдачи → «не найдено»
-  const [{ data: a }, { data: student }, { data: sub }] = await Promise.all([
+  const [{ data: a, error: aErr }, { data: student, error: sErr }, { data: sub, error: subErr }] = await Promise.all([
     supabase
       .from("assignments")
       .select("id, title, questions(id, position, kind, text, options, correct_index)")
@@ -40,6 +41,7 @@ export default async function ReviewPage({ params }: PageProps<"/assignments/[id
       .eq("student_id", studentId)
       .maybeSingle<Submission>(),
   ]);
+  failOnDbError(aErr ?? sErr ?? subErr, "сдачу");
   if (!a || !student || !sub) notFound();
 
   const questions = [...a.questions].sort((x, y) => x.position - y.position);

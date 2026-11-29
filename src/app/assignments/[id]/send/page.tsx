@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { CircleCheck } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { failOnDbError } from "@/lib/db-errors";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SendMessage } from "./send-message";
 
@@ -29,11 +30,12 @@ export default async function SendAssignmentPage({ params }: PageProps<"/assignm
   const { supabase } = await requireUser();
 
   // RLS: чужое задание вернётся пустым — показываем «не найдено»
-  const { data: a } = await supabase
+  const { data: a, error } = await supabase
     .from("assignments")
     .select("id, title, due_on, public_code, questions(count), assignment_students(count)")
     .eq("id", id)
     .maybeSingle();
+  failOnDbError(error, "задание");
   if (!a) notFound();
 
   const questions = (a.questions as unknown as { count: number }[])[0]?.count ?? 0;
