@@ -11,6 +11,7 @@ import { NativeSelect } from "@/components/native-select";
 import { validateAssignment, type AssignmentErrors, type AssignmentInput } from "@/lib/assignment-input";
 import { createAssignment } from "../actions";
 import { QuestionsEditor, type DraftQuestion } from "./questions-editor";
+import { AiDraft } from "./ai-draft";
 
 export type FormLesson = { id: string; title: string; course: string; level: string };
 export type FormPeriod = { id: string; title: string };
@@ -180,6 +181,14 @@ export function AssignmentForm({
           <FieldError id="due-error" message={errors.due_on} />
         </CardContent>
       </Card>
+
+      <AiDraft
+        onDraft={(drafted) => {
+          // Добавляем к уже написанным вопросам, а не заменяем: ничего из сделанного руками не теряется
+          setQuestions((prev) => [...prev, ...drafted.map((q) => ({ ...q, key: crypto.randomUUID() }))]);
+          setErrors((x) => ({ ...x, questions: undefined }));
+        }}
+      />
 
       <QuestionsEditor
         questions={questions}
