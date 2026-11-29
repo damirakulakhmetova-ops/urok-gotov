@@ -31,8 +31,12 @@ export async function addStudent(formData: FormData) {
   const { supabase } = await requireUser();
   const full_name = text(formData, "full_name");
   if (!full_name) return;
+  const joined_on = text(formData, "joined_on");
   await supabase.from("students").insert({
     full_name,
+    phone: text(formData, "phone"),
+    // Пусто — база поставит сегодняшнюю дату
+    ...(joined_on ? { joined_on } : {}),
     contact: text(formData, "contact"),
     target: text(formData, "target"),
     period_id: text(formData, "period_id"),
@@ -44,10 +48,14 @@ export async function addStudent(formData: FormData) {
 export async function updateStudent(formData: FormData) {
   const { supabase } = await requireUser();
   const id = String(formData.get("id"));
+  const joined_on = text(formData, "joined_on");
   await supabase
     .from("students")
     .update({
       full_name: text(formData, "full_name") ?? "Без имени",
+      phone: text(formData, "phone"),
+      // Пустое поле не стирает дату: «в потоке с» обязательна
+      ...(joined_on ? { joined_on } : {}),
       contact: text(formData, "contact"),
       target: text(formData, "target"),
       period_id: text(formData, "period_id"),

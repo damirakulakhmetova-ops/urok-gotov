@@ -30,6 +30,11 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
             <Input id="full_name" name="full_name" required defaultValue={s.full_name} className="h-10 bg-card" />
             <Label htmlFor="target">Цель</Label>
             <Input id="target" name="target" defaultValue={s.target ?? ""} className="h-10 bg-card" />
+            <Label htmlFor="phone">Телефон</Label>
+            <Input id="phone" name="phone" type="tel" defaultValue={s.phone ?? ""} placeholder="+7 701 123 45 67" className="h-10 bg-card" />
+            <p className="-mt-1 text-xs text-muted-foreground">По этому номеру ученик откроет задание по ссылке.</p>
+            <Label htmlFor="joined_on">В потоке с</Label>
+            <Input id="joined_on" name="joined_on" type="date" defaultValue={s.joined_on ?? ""} className="h-10 bg-card" />
             <Label htmlFor="contact">Контакт</Label>
             <Input id="contact" name="contact" defaultValue={s.contact ?? ""} className="h-10 bg-card" />
             <Label htmlFor="period_id">Поток</Label>

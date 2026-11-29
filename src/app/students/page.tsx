@@ -13,6 +13,8 @@ type Period = { id: string; title: string; starts_on: string | null; ends_on: st
 type Student = {
   id: string;
   full_name: string;
+  phone: string | null;
+  joined_on: string;
   contact: string | null;
   target: string | null;
   notes: string | null;
@@ -31,7 +33,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
 
   let q = supabase
     .from("students")
-    .select("id, full_name, contact, target, notes, period_id")
+    .select("id, full_name, phone, joined_on, contact, target, notes, period_id")
     .order("created_at", { ascending: false });
   if (typeof period === "string" && period) q = q.eq("period_id", period);
   const { data: students } = await q.returns<Student[]>();
@@ -76,7 +78,9 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
                       <span className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
                         {s.target && <Badge variant="secondary">{s.target}</Badge>}
                         {periodTitle(s.period_id) && <Badge variant="outline">{periodTitle(s.period_id)}</Badge>}
+                        {s.phone && <span>{s.phone}</span>}
                         {s.contact && <span>{s.contact}</span>}
+                        <span>· в потоке с {s.joined_on}</span>
                       </span>
                     </div>
                     <Button size="sm" variant="outline" render={<Link href={`/students/${s.id}`} />} nativeButton={false} aria-label="Изменить">
@@ -108,6 +112,12 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
                 <Input id="full_name" name="full_name" required placeholder="Аружан Серикова" className="h-10 bg-card" />
                 <Label htmlFor="target">Цель</Label>
                 <Input id="target" name="target" placeholder="IELTS 7.0 / B2" className="h-10 bg-card" />
+                <Label htmlFor="phone">Телефон</Label>
+                <Input id="phone" name="phone" type="tel" placeholder="+7 701 123 45 67" className="h-10 bg-card" />
+                <p className="-mt-1 text-xs text-muted-foreground">По этому номеру ученик откроет задание по ссылке.</p>
+                <Label htmlFor="joined_on">В потоке с</Label>
+                <Input id="joined_on" name="joined_on" type="date" className="h-10 bg-card" aria-describedby="joined_on_hint" />
+                <p id="joined_on_hint" className="-mt-1 text-xs text-muted-foreground">Если не указать — сегодня.</p>
                 <Label htmlFor="contact">Контакт</Label>
                 <Input id="contact" name="contact" placeholder="WhatsApp или почта" className="h-10 bg-card" />
                 <Label htmlFor="period_id">Поток</Label>
