@@ -99,3 +99,45 @@ export async function createAssignment(raw: unknown): Promise<{ errors: Assignme
   revalidatePath("/assignments");
   redirect(`/assignments/${assignment.id}/send`);
 }
+
+// ============ Проверка сдачи (шаг 13) ============
+// Права режет база: RLS пускает только владельца задания, а колонки разрешены лишь
+// status, teacher_comment, checked_at (миграция шага 2) — ответы и баллы не поменять.
+
+type CheckResult = { ok: true } | { ok: false; error: string };
+
+export async function markChecked(assignmentId: string, studentId: string, comment: string): Promise<CheckResult> {
+  const { supabase } = await requireUser();
+  if (!UUID.test(String(assignmentId)) || !UUID.test(String(studentId))) return { ok: false, error: "Сдача не найдена" };
+
+  const { data, error } = await supabase
+    .from("submissions")
+    .update({ status: "checked", teacher_comment: str(comment).slice(0, 5000) || null, checked_at: new Date().toISOString() })
+    .eq("assignment_id", assignmentId)
+    .eq("student_id", studentId)
+    .select("id");
+  // Пустой ответ без ошибки = RLS не пустил или сдачи нет
+  if (error || !data?.length) return { ok: false, error: "Не удалось сохранить. Обновите страницу и попробуйте ещё раз." };
+
+  revalidatePath("/assignments");
+  revalidatePath(`/assignments/${assignmentId}`);
+  return { ok: true };
+}
+
+// «Отменить» в тосте: обратно в «Сдано». Комментарий не трогаем — его не придётся писать заново.
+export async function undoChecked(assignmentId: string, studentId: string): Promise<CheckResult> {
+  const { supabase } = await requireUser();
+  if (!UUID.test(String(assignmentId)) || !UUID.test(String(studentId))) return { ok: false, error: "Сдача не найдена" };
+
+  const { data, error } = await supabase
+    .from("submissions")
+    .update({ status: "submitted", checked_at: null })
+    .eq("assignment_id", assignmentId)
+    .eq("student_id", studentId)
+    .select("id");
+  if (error || !data?.length) return { ok: false, error: "Не удалось отменить." };
+
+  revalidatePath("/assignments");
+  revalidatePath(`/assignments/${assignmentId}`);
+  return { ok: true };
+}
