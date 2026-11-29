@@ -5,20 +5,88 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/native-select";
 import { deleteStudent, updateStudent } from "../actions";
+
+type HistoryRow = {
+  assignment_id: string;
+  assignments: { id: string; title: string; due_on: string; created_at: string } | null;
+  // Одна сдача на ученика и задание — объект или null
+  submissions: { status: "submitted" | "checked"; auto_score: number; max_auto: number } | null;
+};
+
+const shortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
 
 export default async function EditStudentPage({ params }: PageProps<"/students/[id]">) {
   const { id } = await params;
   const { supabase } = await requireUser();
   const { data: s } = await supabase.from("students").select("*").eq("id", id).maybeSingle();
   if (!s) notFound();
-  const { data: periods } = await supabase.from("periods").select("id, title").order("created_at", { ascending: false });
+  const [{ data: periods }, { data: history }] = await Promise.all([
+    supabase.from("periods").select("id, title").order("created_at", { ascending: false }),
+    // Все задания, выданные этому ученику, со сдачей (RLS: только свои задания)
+    supabase
+      .from("assignment_students")
+      .select("assignment_id, assignments(id, title, due_on, created_at), submissions(status, auto_score, max_auto)")
+      .eq("student_id", id)
+      .returns<HistoryRow[]>(),
+  ]);
+
+  const rows = (history ?? [])
+    .filter((r) => r.assignments)
+    .sort((x, y) => (y.assignments!.created_at > x.assignments!.created_at ? 1 : -1));
+  const submittedCount = rows.filter((r) => r.submissions).length;
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">
       <Link href="/students" className="text-sm text-primary">← Ко всем ученикам</Link>
+
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">{s.full_name}</h1>
+        <p className="text-muted-foreground">в потоке с {shortDate(s.joined_on)}</p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xl">Задания</CardTitle>
+          <CardDescription>
+            {rows.length ? `Сдано ${submittedCount} из ${rows.length}` : "Заданий этому ученику пока не выдавали."}
+          </CardDescription>
+        </CardHeader>
+        {rows.length > 0 && (
+          <CardContent>
+            <ul className="flex flex-col divide-y">
+              {rows.map((r) => {
+                const a = r.assignments!;
+                const sub = r.submissions;
+                return (
+                  <li key={a.id} className="flex flex-wrap items-center gap-2 py-2.5">
+                    <Link
+                      href={sub ? `/assignments/${a.id}/review/${s.id}` : `/assignments/${a.id}`}
+                      className="min-w-0 flex-1 font-medium hover:underline"
+                    >
+                      {a.title}
+                    </Link>
+                    <span className="text-sm text-muted-foreground">до {shortDate(a.due_on)}</span>
+                    {!sub ? (
+                      <Badge variant="outline">Не начал</Badge>
+                    ) : (
+                      <Badge variant={sub.status === "checked" ? "secondary" : "default"}>
+                        {sub.status === "checked" ? "Проверено" : "Сдано"}
+                        {sub.max_auto > 0 && ` · ${sub.auto_score} из ${sub.max_auto}`}
+                      </Badge>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        )}
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-xl">Изменить ученика</CardTitle>
@@ -48,8 +116,12 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
             <Textarea id="notes" name="notes" defaultValue={s.notes ?? ""} className="bg-card" />
             <Button type="submit" className="mt-2 h-10">Сохранить</Button>
           </form>
-          <form action={deleteStudent}>
+          <form action={deleteStudent} className="flex flex-col gap-2">
             <input type="hidden" name="id" value={s.id} />
+            {/* Требование 10: история ушедшего сохраняется — для этого его убирают из потока, а не удаляют */}
+            <p className="text-xs text-muted-foreground">
+              Удаление стирает и все сдачи ученика. Если ученик просто ушёл из группы — выберите «Без потока»: история останется.
+            </p>
             <Button type="submit" variant="destructive" className="h-10 w-full">Удалить ученика</Button>
           </form>
         </CardContent>
