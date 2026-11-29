@@ -20,6 +20,9 @@ export async function SiteHeader() {
         <nav className="flex items-center gap-1 sm:gap-2">
           {user ? (
             <>
+              <Button variant="ghost" size="sm" render={<Link href="/assignments" />} nativeButton={false}>
+                Задания
+              </Button>
               <Button variant="ghost" size="sm" render={<Link href="/students" />} nativeButton={false}>
                 Мои ученики
               </Button>
