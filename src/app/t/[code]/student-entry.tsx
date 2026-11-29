@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { studentErrorText, type StudentAssignment } from "@/lib/student-assignment";
 import { openAssignment } from "./actions";
+import { QuestionsForm } from "./questions-form";
+import { ResultView } from "./result-view";
 
 export function StudentEntry({ code }: { code: string }) {
   const [phone, setPhone] = useState("");
@@ -35,17 +37,18 @@ export function StudentEntry({ code }: { code: string }) {
   }
 
   if (data) {
-    // Вопросы, сдача и итог — шаг 11 плана
+    // Уже сдано (сейчас или раньше) — итог; иначе — вопросы
+    if (data.submission) return <ResultView data={data} />;
     return (
-      <Card>
-        <CardHeader>
-          <CardDescription>Здравствуйте, {data.student.full_name}!</CardDescription>
-          <CardTitle className="text-2xl">{data.assignment.title}</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          Вопросов: {data.questions.length}. Сами вопросы появятся здесь на следующем шаге.
-        </CardContent>
-      </Card>
+      <QuestionsForm
+        code={code}
+        phone={phone}
+        data={data}
+        onSubmitted={(next) => {
+          setData(next);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
     );
   }
 
