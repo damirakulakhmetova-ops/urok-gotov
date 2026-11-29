@@ -20,14 +20,18 @@ export function StudentEntry({ code }: { code: string }) {
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
-    if (phone.replace(/\D/g, "").length < 10) {
+    // Номер берём из самого поля, а не из состояния React: на медленном мобильном интернете
+    // ученик успевает ввести номер до того, как страница «ожила», и состояние остаётся пустым
+    const typed = String(new FormData(e.currentTarget).get("phone") ?? "");
+    if (typed !== phone) setPhone(typed);
+    if (typed.replace(/\D/g, "").length < 10) {
       setError("Введите номер полностью, например +7 701 123 45 67");
       return;
     }
     setError(null);
     startTransition(async () => {
       try {
-        const res = await openAssignment(code, phone);
+        const res = await openAssignment(code, typed);
         if (res.ok) setData(res.data);
         else setError(res.error);
       } catch {
@@ -66,14 +70,13 @@ export function StudentEntry({ code }: { code: string }) {
           <Label htmlFor="phone">Ваш номер телефона</Label>
           <Input
             id="phone"
+            name="phone"
             type="tel"
             inputMode="tel"
             autoComplete="tel"
-            value={phone}
-            onChange={(e) => {
-              setPhone(e.target.value);
-              setError(null);
-            }}
+            // Неуправляемое поле: введённое до «оживления» страницы не теряется (см. onSubmit)
+            defaultValue={phone}
+            onChange={() => setError(null)}
             placeholder="+7 701 123 45 67"
             aria-invalid={!!error}
             aria-describedby={error ? "phone-error" : undefined}
