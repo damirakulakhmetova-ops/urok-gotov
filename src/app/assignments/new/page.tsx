@@ -1,16 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { todayAlmaty } from "@/lib/assignment-input";
 import { AssignmentForm, type FormLesson, type FormPeriod, type FormStudent } from "./assignment-form";
-
-// «Сегодня + 3 дня» по времени Казахстана, а не сервера (Vercel живёт в UTC)
-function defaultDueOn() {
-  const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-  return d.toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }); // YYYY-MM-DD
-}
-
-function today() {
-  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
-}
 
 export default async function NewAssignmentPage() {
   const { supabase } = await requireUser();
@@ -33,8 +24,9 @@ export default async function NewAssignmentPage() {
         lessons={lessons ?? []}
         periods={periods ?? []}
         students={students ?? []}
-        defaultDueOn={defaultDueOn()}
-        today={today()}
+        // «Сдать до» по умолчанию — через 3 дня, по времени Казахстана
+        defaultDueOn={todayAlmaty(3)}
+        today={todayAlmaty()}
       />
     </main>
   );

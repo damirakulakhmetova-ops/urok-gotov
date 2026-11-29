@@ -8,26 +8,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
+import { MAX_OPTIONS, questionError, type QuestionInput } from "@/lib/assignment-input";
+
 // Вопрос в черновике. key — только для React, в базу не идёт.
-export type DraftQuestion =
-  | { key: string; kind: "choice"; text: string; options: string[]; correct: number | null }
-  | { key: string; kind: "text"; text: string };
+export type DraftQuestion = QuestionInput & { key: string };
 
 const newKey = () => crypto.randomUUID();
 
 export const emptyChoice = (): DraftQuestion => ({ key: newKey(), kind: "choice", text: "", options: ["", ""], correct: null });
 export const emptyText = (): DraftQuestion => ({ key: newKey(), kind: "text", text: "" });
-
-// Проверка одного вопроса: те же правила, что в базе (миграция шага 2)
-export function questionError(q: DraftQuestion): string | undefined {
-  if (!q.text.trim()) return "Напишите текст вопроса";
-  if (q.kind === "choice") {
-    if (q.options.length < 2) return "Нужно минимум 2 варианта ответа";
-    if (q.options.some((o) => !o.trim())) return "Заполните все варианты или удалите пустые";
-    if (q.correct === null || q.correct >= q.options.length) return "Не отмечен правильный вариант";
-  }
-  return undefined;
-}
 
 export function QuestionsEditor({
   questions,
@@ -155,7 +144,7 @@ export function QuestionsEditor({
                       </Button>
                     </div>
                   ))}
-                  {q.options.length < 6 && (
+                  {q.options.length < MAX_OPTIONS && (
                     <Button
                       type="button"
                       size="sm"

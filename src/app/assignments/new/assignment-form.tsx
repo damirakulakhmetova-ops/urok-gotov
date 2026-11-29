@@ -1,20 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { CircleAlert, Send } from "lucide-react";
+import { CircleAlert, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/native-select";
-import { QuestionsEditor, questionError, type DraftQuestion } from "./questions-editor";
+import { validateAssignment, type AssignmentErrors, type AssignmentInput } from "@/lib/assignment-input";
+import { createAssignment } from "../actions";
+import { QuestionsEditor, type DraftQuestion } from "./questions-editor";
 
 export type FormLesson = { id: string; title: string; course: string; level: string };
 export type FormPeriod = { id: string; title: string };
 export type FormStudent = { id: string; full_name: string; period_id: string | null; phone: string | null };
 
-type Errors = Partial<Record<"title" | "material_url" | "due_on" | "students" | "questions", string>>;
+type Errors = AssignmentErrors;
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -47,7 +49,7 @@ export function AssignmentForm({
   const [questions, setQuestions] = useState<DraftQuestion[]>([]);
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
-  const [checkedOk, setCheckedOk] = useState(false);
+  const [pending, startTransition] = useTransition();
 
   // Выбран поток — показываем его учеников; «вручную» — всех своих учеников
   const visibleStudents = useMemo(
@@ -73,26 +75,44 @@ export function AssignmentForm({
     setErrors((e) => ({ ...e, students: undefined }));
   }
 
-  function validate(): Errors {
-    const e: Errors = {};
-    if (!title.trim()) e.title = "Укажите название задания";
-    if (materialUrl.trim() && !/^https?:\/\/\S+$/i.test(materialUrl.trim()))
-      e.material_url = "Ссылка должна начинаться с http:// или https://";
-    if (!dueOn) e.due_on = "Укажите срок";
-    else if (dueOn < today) e.due_on = "Срок не может быть в прошлом";
-    if (selected.size === 0) e.students = "Выберите поток или хотя бы одного ученика";
-    if (questions.length === 0) e.questions = "Добавьте хотя бы один вопрос";
-    else if (questions.some((q) => questionError(q))) e.questions = "Исправьте вопросы, отмеченные красным";
-    return e;
+  function toInput(): AssignmentInput {
+    return {
+      title: title.trim(),
+      lesson_id: lessonId || null,
+      material_url: materialUrl.trim() || null,
+      due_on: dueOn,
+      period_id: periodId || null,
+      // При смене потока отметки сбрасываются (choosePeriod), так что здесь только видимые ученики
+      student_ids: [...selected],
+      questions: questions.map((q) =>
+        q.kind === "choice"
+          ? { kind: "choice", text: q.text.trim(), options: q.options.map((o) => o.trim()), correct: q.correct }
+          : { kind: "text", text: q.text.trim() }
+      ),
+    };
   }
 
   function onSubmit(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
-    const e = validate();
+    if (pending) return;
+    const input = toInput();
+    const e = validateAssignment(input, today);
     setErrors(e);
     setSubmitted(true);
-    // Сохранение и переход к сообщению для WhatsApp — шаг 6 плана
-    setCheckedOk(Object.keys(e).length === 0);
+    if (Object.keys(e).length) return;
+
+    // Сервер проверит всё ещё раз; при успехе он сам переведёт на страницу отправки.
+    // При ошибке введённое остаётся в форме — состояние не сбрасываем.
+    startTransition(async () => {
+      try {
+        const res = await createAssignment(input);
+        if (res?.errors) setErrors(res.errors);
+      } catch (err) {
+        // redirect() из серверного действия тоже приходит сюда как особая ошибка — её пропускаем дальше
+        if (err && typeof err === "object" && "digest" in err && String(err.digest).startsWith("NEXT_REDIRECT")) throw err;
+        setErrors({ form: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз." });
+      }
+    });
   }
 
   return (
@@ -231,15 +251,19 @@ export function AssignmentForm({
         </CardContent>
       </Card>
 
-      {checkedOk && Object.keys(validate()).length === 0 && (
-        <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm">
-          Форма заполнена верно. Сохранение и сообщение для WhatsApp появятся на следующих шагах.
+      {errors.form && (
+        <p role="alert" className="flex items-center gap-1.5 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <CircleAlert className="size-4 shrink-0" /> {errors.form}
         </p>
+      )}
+      {submitted && Object.keys(errors).some((k) => k !== "form" && errors[k as keyof Errors]) && (
+        <p role="alert" className="text-sm text-destructive">Задание не выдано: исправьте поля, отмеченные выше.</p>
       )}
 
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" className="h-10">
-          <Send /> Выдать и подготовить сообщение
+        <Button type="submit" className="h-10" disabled={pending}>
+          {pending ? <Loader2 className="animate-spin" /> : <Send />}
+          {pending ? "Сохраняю…" : "Выдать и подготовить сообщение"}
         </Button>
         <Button variant="outline" className="h-10" render={<Link href="/assignments" />} nativeButton={false}>
           Отмена
