@@ -9,6 +9,13 @@ const MODEL = "deepseek-flash"; // понимает и картинки — пр
 export const MIN_AI_QUESTIONS = 3;
 export const MAX_AI_QUESTIONS = 10;
 export const MAX_DESCRIPTION = 2000;
+// Скриншот приходит уже уменьшенным браузером; лимит серверного действия — 1 МБ (Next.js по умолчанию)
+export const MAX_IMAGE_DATA_URL = 900_000;
+const IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+
+export function isValidImage(dataUrl: string) {
+  return dataUrl.length <= MAX_IMAGE_DATA_URL && IMAGE_DATA_URL.test(dataUrl);
+}
 
 // DeepSeek требует слово «json» в запросе и пример ответа (их документация, JSON Output)
 const SYSTEM_PROMPT = `You help a private English and IELTS teacher in Kazakhstan prepare homework.
@@ -22,6 +29,7 @@ Rules:
 - Follow the teacher's request for the number and kinds of questions. If they don't say, write 5 questions, mostly "choice", plus one "text" if a written task fits.
 - Write the questions themselves in English unless the teacher asks otherwise.
 - Use gaps as ___ (three underscores).
+- If a textbook page image is attached, base the questions on its exercises, words and grammar; do not copy whole texts.
 - Never invent student names or personal data.
 
 Answer with json only, exactly in this format:
@@ -72,7 +80,8 @@ function toQuestions(raw: unknown): { questions: QuestionInput[]; dropped: numbe
   return { questions, dropped: list.length - questions.length };
 }
 
-export async function draftQuestions(description: string): Promise<AiResult> {
+// image — data:-адрес скриншота страницы учебника. Отправляется в DeepSeek один раз и нигде не сохраняется.
+export async function draftQuestions(description: string, image?: string): Promise<AiResult> {
   const ai = client();
   if (!ai) {
     console.error("[ai] DEEPSEEK_API_KEY не задан");
@@ -88,7 +97,15 @@ export async function draftQuestions(description: string): Promise<AiResult> {
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: description },
+          image
+            ? {
+                role: "user",
+                content: [
+                  { type: "text", text: description },
+                  { type: "image_url", image_url: { url: image } },
+                ],
+              }
+            : { role: "user", content: description },
         ],
       });
       const choice = res.choices[0];
