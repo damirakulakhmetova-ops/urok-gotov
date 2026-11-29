@@ -6,7 +6,9 @@
 - **Урок** относится к курсу (IELTS или General English), имеет уровень, навык, длительность, описание и пометку «есть домашка».
 - Преподаватель работает **периодами** (поток, сезон): например, «Поток ноябрь–январь». Вместо того чтобы заводить новую таблицу учеников на каждый поток, ученик просто ссылается на свой период.
 - У преподавателя есть **ученики**. Каждый ученик принадлежит одному преподавателю и (по желанию) одному периоду.
-- Преподаватель **назначает** уроки ученикам: назначение связывает ученика и урок, имеет срок и статус (назначено → сделано → проверено).
+- Преподаватель создаёт **задание**: название, срок «сдать до», при желании урок из библиотеки, ссылка на свой материал и поток. В задании есть **вопросы** двух видов: выбор ответа (проверяется сам) и письменный ответ (проверяет преподаватель).
+- Задание **выдаётся** конкретным ученикам. Ученик открывает его по ссылке с кодом и своим номером телефона, без аккаунта.
+- Ученик **сдаёт** задание один раз: сдача хранит ответы, автобаллы, статус (сдано → проверено) и комментарий преподавателя. Нет сдачи — значит «не начал».
 - Каждый преподаватель видит только своих учеников, периоды и назначения. Админ видит всё.
 
 ## 2. Таблицы, поля и связи
@@ -16,14 +18,21 @@
 | `profiles` | id, email, full_name, **role** (user / admin), created_at | 1 к 1 с пользователем Supabase Auth |
 | `periods` | id, owner_id, title, starts_on, ends_on | owner_id → profiles |
 | `lessons` | id, title, course, level, skill, minutes, description, has_homework, created_by | created_by → profiles |
-| `students` | id, owner_id, period_id, full_name, contact, target, notes | owner_id → profiles; period_id → periods |
-| `assignments` | id, owner_id, student_id, lesson_id, due_on, status | student_id → students; lesson_id → lessons |
+| `students` | id, owner_id, period_id, full_name, **phone**, **phone_digits** (номер одними цифрами, считается сам), **joined_on** («в потоке с»), contact, target, notes | owner_id → profiles; period_id → periods |
+| `assignments` | id, owner_id, title, lesson_id?, material_url?, due_on, period_id?, public_code (код ссылки), created_at | owner_id → profiles; lesson_id → lessons; period_id → periods |
+| `questions` | id, assignment_id, position, kind (`choice` / `text`), text, options (jsonb), correct_index | assignment_id → assignments |
+| `assignment_students` | assignment_id, student_id | кому выдано: assignments ↔ students |
+| `submissions` | id, assignment_id, student_id, answers (jsonb), auto_score, max_auto, status (`submitted` / `checked`), teacher_comment, submitted_at, checked_at | (assignment_id, student_id) → assignment_students; одна сдача на ученика |
 
 ```
-profiles 1──* periods 1──* students 1──* assignments *──1 lessons
-profiles 1──* students
+profiles 1──* periods 1──* students
+profiles 1──* assignments *──1 lessons
+assignments 1──* questions
+assignments *──* students   (через assignment_students)
+assignment_students 1──0..1 submissions
 ```
 
 ## 3. Где это в коде
-- Миграция: `supabase/migrations/20261113000000_init.sql`
-- Права доступа: политики Row Level Security в той же миграции + функция `is_admin()`
+- Миграции: `supabase/migrations/20261113000000_init.sql`, `20261129000000_students_phone_joined.sql`, `20261130000000_assignments_by_link.sql`
+- Права доступа: политики Row Level Security в миграциях + функции `is_admin()` и `owns_assignment()`
+- Сдачи создаёт только ученик через функции базы (шаг 9 плана); преподаватель может поменять в сдаче лишь статус и комментарий
