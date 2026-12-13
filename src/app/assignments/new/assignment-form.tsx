@@ -34,15 +34,17 @@ export function AssignmentForm({
   students,
   defaultDueOn,
   today,
+  initialLessonId = "",
 }: {
   lessons: FormLesson[];
   periods: FormPeriod[];
   students: FormStudent[];
   defaultDueOn: string;
   today: string;
+  initialLessonId?: string;
 }) {
   const [title, setTitle] = useState("");
-  const [lessonId, setLessonId] = useState("");
+  const [lessonId, setLessonId] = useState(initialLessonId);
   const [materialUrl, setMaterialUrl] = useState("");
   const [dueOn, setDueOn] = useState(defaultDueOn);
   const [periodId, setPeriodId] = useState("");
@@ -147,6 +149,10 @@ export function AssignmentForm({
               </option>
             ))}
           </NativeSelect>
+          {/* Отзыв 13.12: было непонятно, что даёт урок из библиотеки */}
+          <p className="text-sm text-muted-foreground">
+            Урок задаёт тему и материал к заданию. Вопросы для учеников соберите ниже: вручную или с помощью ИИ.
+          </p>
 
           <Label htmlFor="material_url">Ссылка на свой материал</Label>
           <Input

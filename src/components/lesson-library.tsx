@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, Clock, Search, Send, Eye, Home } from "lucide-react";
+import { BookOpen, Clock, Search, Send, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -107,11 +107,9 @@ export function LessonLibrary({ lessons }: { lessons: Lesson[] }) {
                 )}
               </CardContent>
               <CardFooter className="gap-2">
-                <Button className="flex-1" render={<Link href="/students" />} nativeButton={false}>
-                  <Send /> Назначить ученикам
-                </Button>
-                <Button variant="outline" aria-label="Предпросмотр">
-                  <Eye />
+                {/* Отзыв 13.12: кнопка предпросмотра ничего не делала — убрана; «Задать» ведёт в создание задания с этим уроком */}
+                <Button className="flex-1" render={<Link href={`/assignments/new?lesson=${l.id}`} />} nativeButton={false}>
+                  <Send /> Задать ученикам по этому уроку
                 </Button>
               </CardFooter>
             </Card>

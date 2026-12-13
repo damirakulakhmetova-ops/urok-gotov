@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { todayAlmaty } from "@/lib/assignment-input";
 import { AssignmentForm, type FormLesson, type FormPeriod, type FormStudent } from "./assignment-form";
 
-export default async function NewAssignmentPage() {
+export default async function NewAssignmentPage({ searchParams }: PageProps<"/assignments/new">) {
+  const { lesson } = await searchParams;
   const { supabase } = await requireUser();
 
   // Уроки — общая библиотека; потоки и ученики — только свои (RLS)
@@ -22,6 +23,8 @@ export default async function NewAssignmentPage() {
       </div>
       <AssignmentForm
         lessons={lessons ?? []}
+        // Пришли с карточки урока на главной: урок уже выбран
+        initialLessonId={typeof lesson === "string" && (lessons ?? []).some((l) => l.id === lesson) ? lesson : ""}
         periods={periods ?? []}
         students={students ?? []}
         // «Сдать до» по умолчанию — через 3 дня, по времени Казахстана
